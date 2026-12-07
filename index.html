@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Melt Type</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Bowlby+One&family=Fraunces:opsz,wght@9..144,900&family=Inter:wght@400;500;600&family=Rubik:wght@900&family=Anton&family=Space+Mono:wght@400;700&display=swap">
+<style>
+/* Layout: fixed control rail on the left, poster stage on the right; on phones the poster stacks above the controls */
+:root{
+  --bg:#e3e4e0; --panel:#f0f1ed; --fg:#1a1b19; --muted:#686b65; --line:#d0d2cb; --field:#ffffff;
+  --accent:#2c44e0; --accent-fg:#ffffff;
+  --ui:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"Space Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#141513; --panel:#1b1c1a; --fg:#e7e8e3; --muted:#8e918a; --line:#2d2f2b; --field:#121311;
+  --accent:#8193ff; --accent-fg:#0e0f1a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#141513; --panel:#1b1c1a; --fg:#e7e8e3; --muted:#8e918a; --line:#2d2f2b; --field:#121311;
+  --accent:#8193ff; --accent-fg:#0e0f1a; color-scheme:dark }
+
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--ui);font-size:13px}
+.app{display:grid;grid-template-columns:350px minmax(0,1fr);height:100%}
+.panel{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;
+  padding-block:14px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-bottom:12px}
+.brand h1{font:700 15px/1 var(--mono);letter-spacing:.04em;margin:0}
+.brand span{font:400 11px var(--mono);color:var(--muted)}
+.group{border-top:1px solid var(--line);padding-block:14px;display:grid;gap:9px}
+.group h2{font:700 10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 2px}
+.group.key h2{color:var(--accent)}
+.hint{color:var(--muted);font-size:12px;line-height:1.45;margin:0}
+.row{display:grid;grid-template-columns:92px minmax(0,1fr) 46px;align-items:center;gap:8px}
+.row.wide{grid-template-columns:92px minmax(0,1fr)}
+.row > span{color:var(--fg);font-size:12.5px}
+.row output{font:400 11px var(--mono);text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+select,textarea{font:inherit;color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:4px;padding:5px 7px;width:100%;box-sizing:border-box}
+textarea{font:400 13px/1.4 var(--mono);resize:vertical}
+#keywords{font-size:15px;border-color:var(--accent)}
+input[type=color]{width:100%;height:28px;border:1px solid var(--line);border-radius:4px;background:var(--field);padding:2px}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button{font:500 12px var(--ui);color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:4px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button[aria-pressed="true"]{background:var(--fg);color:var(--panel);border-color:var(--fg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:400 11px var(--mono);padding:4px 8px}
+
+/* keyword translation readout */
+.kw{display:grid;gap:4px}
+.kw-head,.kw-row{display:grid;grid-template-columns:minmax(0,1fr) 44px 112px;gap:8px;align-items:end}
+.kw-head{font:700 9.5px var(--mono);color:var(--muted);letter-spacing:.08em}
+.kw-head .dims,.kw-row .bars{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.kw-row{padding-block:3px;border-bottom:1px dashed var(--line)}
+.kw-row .w{font:700 12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kw-row .tag{font:400 9.5px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.kw-row .tag.dict{color:var(--accent)}
+.bars i{display:block;height:22px;background:var(--line);border-radius:1px;position:relative;overflow:hidden}
+.bars i b{position:absolute;left:0;right:0;bottom:0;background:var(--fg)}
+.kw-empty{color:var(--muted);font-size:12px}
+#spark{width:100%;height:54px;display:block;border:1px solid var(--line);border-radius:4px;background:var(--field)}
+
+.stage{display:flex;flex-direction:column;min-width:0;min-height:0;gap:10px;
+  padding-block:12px;padding-left:16px;padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar .label{font:700 10.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.bar .spacer{flex:1}
+.wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#cv{display:block;box-shadow:0 1px 2px rgba(0,0,0,.10),0 14px 44px rgba(0,0,0,.16)}
+.status{font:400 11px var(--mono);color:var(--muted);display:flex;gap:16px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--panel);font:500 12px var(--ui);padding:8px 14px;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.on{opacity:1}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:30}
+.sheet > div{background:var(--panel);border-radius:6px;padding:16px;width:min(640px,100%);display:grid;gap:10px}
+.sheet textarea{height:40vh;font-size:11px}
+
+@media (max-width:820px){
+  html,body{height:auto}
+  .app{grid-template-columns:1fr;height:auto}
+  .stage{order:-1;padding-left:max(16px,env(safe-area-inset-left,0px))}
+  .wrap{flex:none}
+  .panel{border-right:0;border-top:1px solid var(--line);overflow:visible}
+}
+@media (prefers-reduced-motion: reduce){ .toast{transition:none} }
+</style>
+
+<div class="app">
+  <aside class="panel" id="controls">
+    <div class="brand"><h1>MELT TYPE</h1><span>keyword deformer</span></div>
+    <p class="hint" style="padding-bottom:12px">Type the letters, then type a few keywords. Each keyword is translated into seven numbers, and those numbers melt, crack, swell and stain its own stretch of the poster.</p>
+  </aside>
+  <main class="stage">
+    <div class="bar" id="presetBar"><span class="label">Recipe</span></div>
+    <div class="wrap" id="wrap"><canvas id="cv" width="1000" height="1414" aria-label="Deformed type poster"></canvas></div>
+    <div class="bar">
+      <button id="btnSeed" title="New random seed for the noise and letter jumble">New seed</button>
+      <button id="btnAnim" aria-pressed="false">Animate</button>
+      <button id="btnVideo" hidden>Export video</button>
+      <span class="spacer"></span>
+      <button id="btnCopy" class="primary">Copy SVG</button>
+      <button id="btnPng">Copy PNG</button>
+      <button id="btnDlSvg" hidden>Download SVG</button>
+      <button id="btnDlPng" hidden>Download PNG</button>
+    </div>
+    <div class="status" id="status"></div>
+  </main>
+</div>
+
+<div hidden>
+  <div id="fontTools" style="display:grid;gap:6px">
+    <button id="btnFont" type="button">Upload your own font…</button>
+    <input type="file" id="fontFile" accept=".otf,.ttf,.woff,.woff2" hidden>
+    <p class="hint">OTF, TTF, WOFF or WOFF2. You can also drop a font file onto the poster. Uploaded fonts stay in this browser.</p>
+  </div>
+  <div id="kwTools" class="kw">
+    <div class="chips" id="kwPresets"></div>
+    <div class="kw-head"><span>KEYWORD</span><span>FROM</span><span class="dims" title="melt · wobble · crinkle · swell · ink · spores · lift"><span>M</span><span>W</span><span>C</span><span>S</span><span>I</span><span>P</span><span>L</span></span></div>
+    <div id="kwList"></div>
+    <p class="hint">M melt · W wobble · C crinkle · S swell · I ink · P spores · L lift. <b>dict</b> words are read by meaning; <b>code</b> words are turned into numbers from their letters, so the same word always gives the same shape.</p>
+    <canvas id="spark" width="640" height="108" aria-label="How the keywords spread across the poster"></canvas>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="sheet" id="sheet" hidden><div>
+  <strong>SVG markup</strong>
+  <p class="hint">Clipboard access was refused here. The markup is selected below: copy it with your keyboard and paste it into Figma or Illustrator.</p>
+  <textarea id="sheetText" readonly></textarea>
+  <div><button id="sheetClose">Close</button></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+
+/* ---------- configuration ---------- */
+const FONTS = [
+  ["Archivo Black","Archivo Black",400],["Anton","Anton (condensed)",400],["Bowlby One","Bowlby One",400],["Rubik","Rubik Black",900],
+  ["Fraunces","Fraunces Black",900],["Space Mono","Space Mono Bold",700],["Georgia","Georgia",700],["Impact","Impact",400]
+];
+const ASPECTS = {"A paper":[1000,1414],"4:5":[1080,1350],"1:1":[1080,1080],"9:16":[1080,1920],"16:9":[1600,900]};
+
+const DEFAULTS = {
+  text:"soft\nrot\nbody", font:"Archivo Black", fit:"line", stretch:1.25, tracking:-0.03, leading:-0.02, margin:0.07, jumble:0.3, aspect:"A paper",
+  keywords:"drip, ink, rot, bubble", kStrength:0.75, axis:"y", kSwell:8, kLift:20, letterTex:0.3,
+  melt:11, offset:4, rings:2, spacing:8,
+  wobble:16, wobbleSize:240, crinkle:2.5, crinkleSize:28, spores:0.15, sporeSize:16, reach:60,
+  fill:"band", blots:0.22, blotSize:100, spill:10, style:"single", stroke:1.4, pixel:false, ink:"#1b1b1b", paper:"#f2f2ef",
+  caption:"", capX:0.06, capY:0.03, capSize:18,
+  animSpeed:1, duration:6, fps:"30", vidScale:"1", loop:true,
+  cell:3, seed:8
+};
+
+const RECIPES = {
+  Inkblot:{melt:11, offset:4, rings:2, spacing:8, wobble:16, wobbleSize:240, crinkle:2.5, crinkleSize:28, spores:.15, fill:"band", blots:.22, blotSize:100, spill:10, style:"single", stroke:1.4, pixel:false},
+  Flood:  {melt:16, offset:3, rings:2, spacing:12, wobble:22, wobbleSize:200, crinkle:2, crinkleSize:30, spores:0, fill:"band", blots:.4, blotSize:130, spill:50, style:"single", stroke:2, pixel:false},
+  Puff:   {melt:24, offset:12, rings:1, spacing:7, wobble:10, wobbleSize:340, crinkle:1.5, crinkleSize:30, spores:.25, fill:"band", blots:0, spill:0, style:"single", stroke:1.4, pixel:false},
+  Strata: {melt:16, offset:30, rings:9, spacing:6, wobble:22, wobbleSize:240, crinkle:2, crinkleSize:30, spores:0, fill:"zebra", blots:0, spill:0, style:"none", stroke:1.2, pixel:false},
+  Static: {melt:16, offset:3, rings:1, spacing:9, wobble:10, wobbleSize:300, crinkle:8, crinkleSize:10, spores:.28, sporeSize:12, fill:"none", blots:0, spill:0, style:"double", stroke:1.3, pixel:true},
+  Topo:   {melt:12, offset:6, rings:3, spacing:9, wobble:22, wobbleSize:260, crinkle:5, crinkleSize:26, spores:.4, sporeSize:16, fill:"none", blots:0, spill:0, style:"single", stroke:1.6, pixel:false}
+};
+
+const KW_PRESETS = ["drip, ink, rot, bubble","storm glass crack","honey sleep river","mold dust ash fall","love flesh bloom","ice silence still","rage static electric rise"];
+
+const SPEC = [
+  {g:"Text"},
+  {id:"text", type:"area", rows:4},
+  {id:"font", label:"Typeface", type:"select", opts:FONTS.map(f=>[f[0],f[1]])},
+  {custom:"fontTools"},
+  {id:"fit", label:"Fit", type:"select", opts:[["line","Each line to width"],["uniform","Same size"]]},
+  {id:"stretch", label:"Stretch", min:.4, max:3, step:.01, unit:"×"},
+  {id:"jumble", label:"Jumble", min:0, max:1, step:.01},
+  {id:"tracking", label:"Tracking", min:-.2, max:.4, step:.005, unit:"em"},
+  {id:"leading", label:"Line gap", min:-.4, max:.8, step:.01},
+  {id:"margin", label:"Margin", min:.02, max:.3, step:.005},
+  {id:"aspect", label:"Format", type:"select", opts:Object.keys(ASPECTS).map(k=>[k,k+"  ("+ASPECTS[k].join("×")+")"])},
+  {g:"Keywords", cls:"key", note:"Separate with commas or spaces. They are laid out in order along the direction below, so the first keyword shapes the start and the last one the end."},
+  {id:"keywords", type:"area", rows:2},
+  {custom:"kwTools"},
+  {id:"axis", label:"Lay out", type:"select", opts:[["y","Top → bottom"],["x","Left → right"],["radial","Centre → edge"],["angle","Around centre"]]},
+  {id:"kStrength", label:"Strength", min:0, max:1, step:.01},
+  {id:"kSwell", label:"Swell range", min:0, max:50, step:.5, unit:"px"},
+  {id:"kLift", label:"Lift range", min:0, max:150, step:1, unit:"px"},
+  {id:"letterTex", label:"Letter grain", min:0, max:1, step:.01},
+  {g:"Body", note:"These set the base amounts. Keywords push each one up or down locally."},
+  {id:"melt", label:"Melt", min:0, max:70, step:.5, unit:"px"},
+  {id:"offset", label:"Outer line", min:-30, max:80, step:.5, unit:"px"},
+  {id:"rings", label:"Rings", min:1, max:14, step:1},
+  {id:"spacing", label:"Ring gap", min:2, max:40, step:.5, unit:"px"},
+  {g:"Disturbance"},
+  {id:"wobble", label:"Wobble", min:0, max:120, step:.5, unit:"px"},
+  {id:"wobbleSize", label:"Wobble size", min:40, max:900, step:5, unit:"px"},
+  {id:"crinkle", label:"Crinkle", min:0, max:40, step:.25, unit:"px"},
+  {id:"crinkleSize", label:"Crinkle size", min:3, max:120, step:.5, unit:"px"},
+  {id:"spores", label:"Spores", min:0, max:1, step:.01},
+  {id:"sporeSize", label:"Spore size", min:4, max:50, step:.5, unit:"px"},
+  {id:"reach", label:"Spore reach", min:5, max:300, step:1, unit:"px"},
+  {g:"Ink"},
+  {id:"fill", label:"Fill", type:"select", opts:[["band","Thick outline"],["solid","Solid"],["zebra","Alternating rings"],["none","None"]]},
+  {id:"blots", label:"Ink blots", min:0, max:1, step:.01},
+  {id:"blotSize", label:"Blot size", min:20, max:400, step:1, unit:"px"},
+  {id:"spill", label:"Blot spill", min:0, max:150, step:1, unit:"px"},
+  {id:"style", label:"Line", type:"select", opts:[["single","Single"],["double","Double"],["none","No line"]]},
+  {id:"stroke", label:"Line weight", min:.3, max:8, step:.1, unit:"px"},
+  {id:"pixel", label:"Chunky steps", type:"check"},
+  {id:"ink", label:"Ink", type:"color"},
+  {id:"paper", label:"Paper", type:"color"},
+  {g:"Caption", note:"Optional small mono text. Tokens: {words} {code} {seed}"},
+  {id:"caption", type:"area", rows:2},
+  {id:"capX", label:"Left", min:0, max:.9, step:.005},
+  {id:"capY", label:"Top", min:0, max:.95, step:.005},
+  {id:"capSize", label:"Size", min:6, max:60, step:.5, unit:"px"},
+  {g:"Animation", note:"Export video renders every frame at full quality, so the file plays smoothly even when the live preview stutters. Seamless loop makes the last frame flow back into the first."},
+  {id:"animSpeed", label:"Speed", min:.1, max:4, step:.05, unit:"×"},
+  {id:"duration", label:"Length (s)", min:1, max:20, step:.5},
+  {id:"fps", label:"Frame rate", type:"select", opts:[["24","24 fps"],["30","30 fps"],["60","60 fps"]]},
+  {id:"vidScale", label:"Video size", type:"select", opts:[["1","Full size"],["0.5","Half size"]]},
+  {id:"loop", label:"Seamless loop", type:"check"},
+  {g:"Output"},
+  {id:"cell", label:"Grid cell", min:2, max:10, step:1, unit:"px"},
+  {id:"seed", label:"Seed", min:1, max:999, step:1}
+];
+
+/* ---------- state ---------- */
+const STORE="melt-type-kw";
+const P = Object.assign({}, DEFAULTS);
+try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s) Object.assign(P, s); } catch(e) {}
+let saveT = 0;
+function save(){ clearTimeout(saveT); saveT = setTimeout(()=>{ try{ localStorage.setItem(STORE, JSON.stringify(P)); }catch(e){} }, 400); }
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function fnv(s){ let h=0x811c9dc5; for(const ch of s){ h^=ch.codePointAt(0); h=Math.imul(h,0x01000193); } return h>>>0; }
+
+/* ---------- keyword → numbers ---------- */
+const DIMS=["melt","wobble","crinkle","swell","ink","spores","lift"];
+// Words are matched by their start, so "dripping" reads as "drip". Values are 0..1, 0.5 is neutral.
+const LEX = [
+  ["melt|drip|liquid|wet|honey|slime|flood|soft|sweat|syrup|wax|lava|goo|sticky|saliva|tear", {melt:.95,wobble:.6,crinkle:.2,swell:.6,ink:.55}],
+  ["storm|chaos|noise|glitch|static|fuzz|scratch|burn|fire|scream|anger|rage|electric|thunder|riot|panic", {crinkle:.95,spores:.8,wobble:.65,melt:.3}],
+  ["ink|stain|blot|oil|tar|bruise|shadow|night|dark|black|void|smoke|coffee|blood|grief", {ink:.95,melt:.65}],
+  ["bubble|swell|fat|inflate|cloud|puff|bloat|balloon|gum|sugar|candy|bloom|flower|pillow|belly", {swell:.95,melt:.75,crinkle:.15,ink:.35}],
+  ["rot|mold|mould|spore|dust|sand|ash|decay|moss|fung|virus|rust|dirt|grain|plague|ruin", {spores:.95,crinkle:.65,ink:.45,melt:.45}],
+  ["calm|still|clean|cold|frozen|ice|quiet|thin|minimal|silen|glass|white|pure|empty|clear", {melt:.15,wobble:.1,crinkle:.08,swell:.25,ink:.05,spores:.05}],
+  ["wave|wind|flow|river|drift|sea|ocean|danc|dream|sleep|float|water|tide|breath|ghost", {wobble:.95,melt:.65,crinkle:.25}],
+  ["crack|break|shatter|sharp|knife|bone|broke|cut|tear|split|teeth|claw|wire", {crinkle:.88,melt:.1,wobble:.35,spores:.55,swell:.2}],
+  ["rise|fly|jump|up|sky|high|grow|sun|heaven|lift|wing|hope", {lift:.95,swell:.55}],
+  ["fall|sink|down|heavy|drown|gravity|deep|weight|tired|drag|mud", {lift:.05,swell:.7,melt:.7}],
+  ["love|heart|warm|kiss|body|skin|flesh|lip|touch|desire", {melt:.8,swell:.85,crinkle:.3,ink:.4}],
+  ["machine|metal|steel|code|data|grid|robot|signal|digital|circuit", {crinkle:.6,melt:.2,wobble:.2,spores:.4,ink:.3}]
+].map(([s,v])=>[new RegExp("^("+s+")"),v]);
+
+let KW = {items:[], lut:null, letters:null, code:"----"};
+function wordVector(w){
+  const h=fnv(w), r=mulberry32(h), hv=DIMS.map(()=>r());
+  let acc=null;
+  for(const [re,vec] of LEX) if(re.test(w)){ acc=acc||{}; for(const k in vec)(acc[k]=acc[k]||[]).push(vec[k]); }
+  const v=DIMS.map((d,i)=> acc&&acc[d] ? acc[d].reduce((a,b)=>a+b,0)/acc[d].length : acc ? .5+(hv[i]-.5)*.35 : hv[i]);
+  return {w, v, known:!!acc, hash:h};
+}
+function letterVal(ch){ const c=ch.toLowerCase().charCodeAt(0); return (c>=97&&c<=122) ? (c-97)/25 : (fnv(ch)%1000)/999; }
+function parseKeywords(){
+  const words=P.keywords.toLowerCase().split(/[\s,;\/|+]+/).map(w=>w.replace(/[^\p{L}\p{N}'-]/gu,"")).filter(Boolean).slice(0,24);
+  const items=words.map(wordVector), n=items.length, RES=256;
+  const lut=DIMS.map(()=>new Float32Array(RES).fill(.5)), letters=new Float32Array(RES).fill(.5);
+  if(n){
+    for(let r=0;r<RES;r++){ const t=r/(RES-1), pos=t*n-.5, i=Math.floor(pos), f=pos-i, e=(1-Math.cos(Math.PI*f))/2;
+      const a=items[Math.max(0,Math.min(n-1,i))].v, b=items[Math.max(0,Math.min(n-1,i+1))].v;
+      for(let d=0;d<DIMS.length;d++) lut[d][r]=a[d]+(b[d]-a[d])*e; }
+    const ls=Array.from(words.join("")).map(letterVal);
+    if(ls.length>1) for(let r=0;r<RES;r++){ const p=r/(RES-1)*(ls.length-1), i=Math.min(ls.length-2,Math.floor(p)), f=p-i; letters[r]=ls[i]+(ls[i+1]-ls[i])*f; }
+  }
+  KW={items, lut, letters, code:n?(fnv(words.join(" "))>>>0).toString(16).toUpperCase().padStart(8,"0"):"--------"};
+  drawKwList(); drawSpark();
+}
+function drawKwList(){
+  const el=$("#kwList");
+  if(!KW.items.length){ el.innerHTML=`<p class="kw-empty">No keywords yet, so every part of the poster moves the same way.</p>`; return; }
+  el.innerHTML=KW.items.map(it=>`<div class="kw-row"><span class="w" title="${it.w}">${it.w}</span><span class="tag ${it.known?"dict":""}">${it.known?"dict":"code"}</span><span class="bars">${
+    it.v.map((x,i)=>`<i title="${DIMS[i]} ${x.toFixed(2)}"><b style="height:${Math.round(x*100)}%"></b></i>`).join("")}</span></div>`).join("");
+}
+function drawSpark(){
+  const cv=$("#spark"), c=cv.getContext("2d"), w=cv.width, h=cv.height, cs=getComputedStyle(document.documentElement);
+  const fg=cs.getPropertyValue("--fg").trim(), muted=cs.getPropertyValue("--muted").trim(), acc=cs.getPropertyValue("--accent").trim();
+  c.clearRect(0,0,w,h); c.font="18px "+cs.getPropertyValue("--mono");
+  const L=KW.lut, curves=[[0,acc,"melt"],[2,muted,"crinkle"],[4,fg,"ink"]];
+  curves.forEach(([d,col,name],k)=>{ c.beginPath(); for(let x=0;x<=w;x+=2){ const y=h-10-L[d][Math.round(x/w*255)]*(h-34); x?c.lineTo(x,y):c.moveTo(x,y); }
+    c.strokeStyle=col; c.lineWidth=k===0?3:2; c.stroke(); });
+  c.fillStyle=muted; c.textBaseline="top";
+  c.fillText("melt", 8, 4); c.fillStyle=acc; c.fillRect(64,12,18,3);
+  c.fillStyle=muted; c.fillText("crinkle", 96, 4); c.fillRect(186,12,18,3);
+  c.fillText("ink", 218, 4); c.fillStyle=fg; c.fillRect(256,12,18,3);
+  c.fillStyle=muted; c.textAlign="right"; c.fillText((P.axis==="y"?"top → bottom":P.axis==="x"?"left → right":P.axis==="radial"?"centre → edge":"around"), w-8, 4); c.textAlign="left"; c.textBaseline="alphabetic";
+}
+
+/* ---------- build controls ---------- */
+const panel = $("#controls"), ctrls = {};
+const decimals = step => step>=1?0 : step>=.1?1 : step>=.01?2 : 3;
+let group = null;
+for (const s of SPEC){
+  if (s.g){ group=document.createElement("section"); group.className="group"+(s.cls?" "+s.cls:""); group.innerHTML=`<h2>${s.g}</h2>`;
+    if (s.note){ const p=document.createElement("p"); p.className="hint"; p.textContent=s.note; group.appendChild(p); }
+    panel.appendChild(group); continue; }
+  if (s.custom){ group.appendChild(document.getElementById(s.custom)); continue; }
+  let el, out=null, row;
+  if (s.type==="area"){
+    el=document.createElement("textarea"); el.rows=s.rows; el.id=s.id; el.spellcheck=false;
+    el.setAttribute("aria-label", s.id); group.appendChild(el);
+  } else {
+    row=document.createElement("label"); row.className="row"; row.htmlFor=s.id;
+    row.innerHTML=`<span>${s.label}</span>`;
+    if (s.type==="select"){ el=document.createElement("select"); for(const [v,t] of s.opts){ const o=document.createElement("option"); o.value=v; o.textContent=t; el.appendChild(o);} row.classList.add("wide"); }
+    else if (s.type==="check"){ el=document.createElement("input"); el.type="checkbox"; row.classList.add("wide"); }
+    else if (s.type==="color"){ el=document.createElement("input"); el.type="color"; row.classList.add("wide"); }
+    else { el=document.createElement("input"); el.type="range"; el.min=s.min; el.max=s.max; el.step=s.step; out=document.createElement("output"); }
+    el.id=s.id; row.appendChild(el); if(out) row.appendChild(out); group.appendChild(row);
+  }
+  const read = () => s.type==="check" ? el.checked : (s.type==="area"||s.type==="select"||s.type==="color") ? el.value : +el.value;
+  el.addEventListener("input", () => { P[s.id]=read(); if(out) out.textContent=fmtOut(s); onChange(s.id); });
+  ctrls[s.id] = {el, out, s};
+}
+function fmtOut(s){ return (+P[s.id]).toFixed(decimals(s.step)) + (s.unit==="×"||s.unit==="em" ? s.unit : ""); }
+function syncControls(){
+  for (const id in ctrls){ const {el,out,s}=ctrls[id];
+    if (s.type==="check") el.checked=!!P[id]; else el.value=P[id];
+    if (out) out.textContent=fmtOut(s); }
+}
+for (const words of KW_PRESETS){
+  const b=document.createElement("button"); b.textContent=words;
+  b.addEventListener("click",()=>{ P.keywords=words; ctrls.keywords.el.value=words; onChange("keywords"); });
+  $("#kwPresets").appendChild(b);
+}
+for (const name in RECIPES){
+  const b=document.createElement("button"); b.textContent=name;
+  b.addEventListener("click",()=>{ Object.assign(P, RECIPES[name]); syncControls(); onChange("recipe"); });
+  $("#presetBar").appendChild(b);
+}
+syncControls();
+
+/* ---------- noise (seeded improved Perlin) ---------- */
+const PERM = new Uint8Array(512); let noiseSeed = -1;
+function seedNoise(seed){
+  const r=mulberry32(seed*9301+49297), p=[...Array(256).keys()];
+  for(let i=255;i>0;i--){ const j=Math.floor(r()*(i+1)); [p[i],p[j]]=[p[j],p[i]]; }
+  for(let i=0;i<512;i++) PERM[i]=p[i&255]; noiseSeed=seed;
+}
+function grad(h,x,y,z){ h&=15; const u=h<8?x:y, v=h<4?y:(h===12||h===14?x:z); return ((h&1)?-u:u)+((h&2)?-v:v); }
+function perlin(x,y,z){
+  const xi=Math.floor(x), yi=Math.floor(y), zi=Math.floor(z);
+  const X=xi&255, Y=yi&255, Z=zi&255; x-=xi; y-=yi; z-=zi;
+  const u=x*x*x*(x*(x*6-15)+10), v=y*y*y*(y*(y*6-15)+10), w=z*z*z*(z*(z*6-15)+10);
+  const A=PERM[X]+Y, AA=PERM[A]+Z, AB=PERM[A+1]+Z, B=PERM[X+1]+Y, BA=PERM[B]+Z, BB=PERM[B+1]+Z;
+  const l1 = (a,b,t)=>a+t*(b-a);
+  return l1(l1(l1(grad(PERM[AA],x,y,z),grad(PERM[BA],x-1,y,z),u), l1(grad(PERM[AB],x,y-1,z),grad(PERM[BB],x-1,y-1,z),u),v),
+            l1(l1(grad(PERM[AA+1],x,y,z-1),grad(PERM[BA+1],x-1,y,z-1),u), l1(grad(PERM[AB+1],x,y-1,z-1),grad(PERM[BB+1],x-1,y-1,z-1),u),v), w);
+}
+function fbm(x,y,z,oct){ let s=0,a=1,f=1; for(let o=0;o<oct;o++){ s+=a*perlin(x*f+o*19.1,y*f-o*7.3,z+o*3.7); a*=.5; f*=2.03; } return s; }
+
+/* ---------- distance field from text ---------- */
+const INF = 1e20;
+function edt1d(f,n,d,v,z){
+  let k=0; v[0]=0; z[0]=-INF; z[1]=INF;
+  for(let q=1;q<n;q++){
+    let s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);
+    while(s<=z[k]){ k--; s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]); }
+    k++; v[k]=q; z[k]=s; z[k+1]=INF;
+  }
+  k=0; for(let q=0;q<n;q++){ while(z[k+1]<q) k++; const dq=q-v[k]; d[q]=dq*dq+f[v[k]]; }
+}
+function edt2d(g,w,h){
+  const n=Math.max(w,h), f=new Float64Array(n), d=new Float64Array(n), v=new Int32Array(n), z=new Float64Array(n+1);
+  for(let x=0;x<w;x++){ for(let y=0;y<h;y++) f[y]=g[y*w+x]; edt1d(f,h,d,v,z); for(let y=0;y<h;y++) g[y*w+x]=d[y]; }
+  for(let y=0;y<h;y++){ const r=y*w; for(let x=0;x<w;x++) f[x]=g[r+x]; edt1d(f,w,d,v,z); for(let x=0;x<w;x++) g[r+x]=d[x]; }
+}
+function boxBlur(a,w,h,r){
+  if(r<1) return; const t=new Float32Array(w*h), dv=1/(2*r+1);
+  for(let y=0;y<h;y++){ const row=y*w; let s=0;
+    for(let k=-r;k<=r;k++) s+=a[row+Math.min(Math.max(k,0),w-1)];
+    for(let x=0;x<w;x++){ t[row+x]=s*dv; s+=a[row+Math.min(x+r+1,w-1)]-a[row+Math.max(x-r,0)]; } }
+  for(let x=0;x<w;x++){ let s=0;
+    for(let k=-r;k<=r;k++) s+=t[Math.min(Math.max(k,0),h-1)*w+x];
+    for(let y=0;y<h;y++){ a[y*w+x]=s*dv; s+=t[Math.min(y+r+1,h-1)*w+x]-t[Math.max(y-r,0)*w+x]; } }
+}
+function blurred(src,gw,gh,sigma){ const a=Float32Array.from(src), r=Math.max(1,Math.round(Math.max(.8,sigma))); for(let p=0;p<3;p++) boxBlur(a,gw,gh,r); return a; }
+
+let sdfCache = {key:""};
+function fontSpec(px){ const f=FONTS.find(f=>f[0]===P.font)||FONTS[0]; return `${f[2]} ${px}px "${f[0]}", "Arial Black", Impact, sans-serif`; }
+function getSDF(W,H,cell){
+  const key=JSON.stringify([P.text,P.font,P.fit,P.stretch,P.tracking,P.leading,P.margin,P.jumble,P.jumble>0?P.seed:0,W,H,cell,P.melt]);
+  if (sdfCache.key===key) return sdfCache;
+  const gw=Math.ceil(W/cell)+1, gh=Math.ceil(H/cell)+1;
+  const mc=document.createElement("canvas"); mc.width=gw; mc.height=gh;
+  const c=mc.getContext("2d",{willReadFrequently:true});
+  c.fillStyle="#000"; c.fillRect(0,0,gw,gh); c.scale(1/cell,1/cell); c.fillStyle="#fff";
+  const base=200; c.font=fontSpec(base); c.textBaseline="alphabetic"; c.textAlign="left";
+  const trk=P.tracking*base;
+  const lines=P.text.split("\n"); const availW=W*(1-2*P.margin), availH=H*(1-2*P.margin);
+  // measure per character so letters can be jumbled individually
+  const ms=lines.map(t=>{ const m=c.measureText(t||"x"); const chars=Array.from(t).map(ch=>({ch, w:c.measureText(ch).width}));
+    const w=chars.reduce((a,ch)=>a+ch.w,0)+trk*Math.max(0,chars.length-1);
+    return {t, chars, w:Math.max(1,w), a:m.actualBoundingBoxAscent, d:m.actualBoundingBoxDescent, empty:!t.trim()}; });
+  const maxW=Math.max(1,...ms.filter(m=>!m.empty).map(m=>m.w));
+  for(const m of ms){ m.s = P.fit==="line" && !m.empty ? availW/m.w : availW/maxW; m.h=(m.a+m.d)*m.s*P.stretch; }
+  const avgH=ms.reduce((a,m)=>a+m.h,0)/Math.max(1,ms.length), gap=P.leading*avgH;
+  let total=ms.reduce((a,m)=>a+m.h,0)+gap*(ms.length-1);
+  const k=total>availH ? availH/total : 1; total*=k;
+  const J=P.jumble;
+  let y=(H-total)/2;
+  ms.forEach((m,li)=>{ const s=m.s*k, h=m.h*k, r=mulberry32(P.seed*131+li*977+7);
+    if(!m.empty){
+      c.save(); c.translate(W/2-m.w*s/2, y+m.a*s*P.stretch); c.scale(s, s*P.stretch);
+      let x=0;
+      for(const ch of m.chars){
+        const sy=1+J*(r()*2-1)*.45, sx=1+J*(r()*2-1)*.2, dy=J*(r()*2-1)*.22*m.a, rot=J*(r()-.5)*.35;
+        c.save(); c.translate(x+ch.w/2, dy - m.a/2); c.rotate(rot); c.scale(sx, sy); c.fillText(ch.ch, -ch.w/2, m.a/2); c.restore();
+        x+=ch.w+trk;
+      }
+      c.restore();
+    }
+    y+=h+gap*k; });
+  const img=c.getImageData(0,0,gw,gh).data, N=gw*gh;
+  const dOut=new Float64Array(N), dIn=new Float64Array(N); let any=false;
+  for(let i=0;i<N;i++){ const ins=img[i*4]>127; if(ins) any=true; dOut[i]=ins?0:INF; dIn[i]=ins?INF:0; }
+  const raw=new Float32Array(N);
+  if(any){ edt2d(dOut,gw,gh); edt2d(dIn,gw,gh);
+    for(let i=0;i<N;i++){ raw[i]= dOut[i]>0 ? (Math.sqrt(dOut[i])-.5)*cell : -(Math.sqrt(dIn[i])-.5)*cell; } }
+  else raw.fill(1e4);
+  // three melt levels; keywords blend between them locally
+  const sig=P.melt/cell;
+  sdfCache={key,gw,gh, lo:blurred(raw,gw,gh,sig*.2), mid:blurred(raw,gw,gh,sig), hi:blurred(raw,gw,gh,sig*1.9)};
+  return sdfCache;
+}
+
+/* ---------- field ---------- */
+function computeField(S, W, H, cell, time){
+  const {lo,mid,hi,gw,gh}=S, N=gw*gh, B=P.blots>0?new Float32Array(N):null, F=new Float32Array(N);
+  const ws=1/P.wobbleSize, cs=1/P.crinkleSize, ss=1/P.sporeSize, bs=1/P.blotSize;
+  const off=P.offset, lvl0=-off, z=time, cx=W/2, cy=H/2, rmax=Math.hypot(cx,cy);
+  const capS=P.rings>1?P.spacing*.6:8, K=P.kStrength, L=KW.lut, LT=KW.letters, G=P.letterTex;
+  const fac=v=>Math.max(0,1+K*(2*v-1));
+  const smp=(a,x,y)=>{ const xi=x|0, yi=y|0, fx=x-xi, fy=y-yi, i=yi*gw+xi;
+    const p=a[i]+(a[i+1]-a[i])*fx, q=a[i+gw]+(a[i+gw+1]-a[i+gw])*fx; return p+(q-p)*fy; };
+  for(let gy=0;gy<gh;gy++){ const py=gy*cell;
+    for(let gx=0;gx<gw;gx++){ const px=gx*cell, i=gy*gw+gx;
+      if(gx===0||gy===0||gx===gw-1||gy===gh-1){ F[i]=-1e4; if(B) B[i]=-1e4; continue; }
+      let t; switch(P.axis){ case "x": t=px/W; break; case "radial": t=Math.hypot(px-cx,py-cy)/rmax; break;
+        case "angle": t=(Math.atan2(py-cy,px-cx)/Math.PI+1)/2; break; default: t=py/H; }
+      const ri=Math.max(0,Math.min(255,Math.round(t*255)));
+      const vm=L[0][ri], vw=L[1][ri], vc=L[2][ri], vs=L[3][ri], vi=L[4][ri], vp=L[5][ri], vl=L[6][ri], lt=LT[ri]*2-1;
+      let dx=0, dy=P.kLift*((2*vl-1)*K + G*lt*.6);
+      const wob=P.wobble*fac(vw)*(1+G*lt*.3);
+      if(wob>0){ dx+=wob*fbm(px*ws,py*ws,z,3); dy+=wob*fbm(px*ws+17.3,py*ws-9.1,z+3.3,3); }
+      let x=gx+dx/cell, y=gy+dy/cell; x=x<0?0:x>gw-1.001?gw-1.001:x; y=y<0?0:y>gh-1.001?gh-1.001:y;
+      const m=Math.min(2,fac(vm)); const s = m<1 ? smp(lo,x,y)+(smp(mid,x,y)-smp(lo,x,y))*m : smp(mid,x,y)+(smp(hi,x,y)-smp(mid,x,y))*(m-1);
+      let f=-s + P.kSwell*(2*vs-1)*K;
+      const cr=P.crinkle*fac(vc)*(1+G*lt*.5);
+      if(cr>0) f+=cr*fbm(px*cs,py*cs,z*1.3+7.7,4);
+      const sp=P.spores*fac(vp);
+      if(sp>0){ const g=f+off;
+        if(g<0 && g>-P.reach){ const n=perlin(px*ss,py*ss,z*.6+21.1), thr=.62-Math.min(1.2,sp)*.5+(-g/P.reach)*.45;
+          if(n>thr) f=Math.max(f, lvl0+Math.min((n-thr)*90, capS)); } }
+      F[i]=f;
+      if(B){ const bl=Math.min(1.3,P.blots*fac(vi)); B[i]=Math.min(f-(lvl0+3-P.spill), (fbm(px*bs,py*bs,z*.8+40,2)-(.42-bl*.62))*80); }
+    } }
+  return {F,B};
+}
+
+/* ---------- marching squares with chaining into closed loops ---------- */
+function contour(F,gw,gh,L,interp){
+  const nE=gw*gh*2, adj=new Int32Array(nE*2).fill(-1);
+  const link=(a,b)=>{ adj[a*2+(adj[a*2]<0?0:1)]=b; adj[b*2+(adj[b*2]<0?0:1)]=a; };
+  for(let y=0;y<gh-1;y++) for(let x=0;x<gw-1;x++){
+    const i=y*gw+x, va=F[i], vb=F[i+1], vc=F[i+gw+1], vd=F[i+gw];
+    const c=(va>L?8:0)|(vb>L?4:0)|(vc>L?2:0)|(vd>L?1:0);
+    if(c===0||c===15) continue;
+    const T=i*2, R=(i+1)*2+1, Bt=(i+gw)*2, Lf=i*2+1;
+    switch(c){
+      case 1: case 14: link(Lf,Bt); break;
+      case 2: case 13: link(Bt,R); break;
+      case 3: case 12: link(Lf,R); break;
+      case 4: case 11: link(T,R); break;
+      case 6: case 9: link(T,Bt); break;
+      case 7: case 8: link(T,Lf); break;
+      case 5: if((va+vb+vc+vd)/4>L){ link(T,Lf); link(R,Bt); } else { link(T,R); link(Lf,Bt); } break;
+      case 10: if((va+vb+vc+vd)/4>L){ link(T,R); link(Lf,Bt); } else { link(T,Lf); link(R,Bt); } break;
+    } }
+  const seen=new Uint8Array(nE), loops=[];
+  const pt=(id,arr)=>{ const i=id>>1, x=i%gw, y=(i/gw)|0, v0=F[i], v1=(id&1)?F[i+gw]:F[i+1];
+    let t=interp?(L-v0)/(v1-v0):.5; if(!(t>=0&&t<=1)) t=.5;
+    if(id&1) arr.push(x,y+t); else arr.push(x+t,y); };
+  for(let e=0;e<nE;e++){
+    if(adj[e*2]<0||seen[e]) continue;
+    const arr=[]; let cur=e;
+    while(cur>=0 && !seen[cur]){ seen[cur]=1; pt(cur,arr);
+      const n0=adj[cur*2], n1=adj[cur*2+1]; cur = (n0>=0&&!seen[n0]) ? n0 : (n1>=0&&!seen[n1]) ? n1 : -1; }
+    if(arr.length>=6) loops.push(arr);
+  }
+  return loops;
+}
+
+/* ---------- render ---------- */
+const cv=$("#cv"), ctx=cv.getContext("2d");
+let last=null, animOn=false, time=0, pending=false;
+function schedule(){ if(pending) return; pending=true; requestAnimationFrame(()=>{ pending=false; render(); }); }
+
+// opt.z: noise time. opt.loopT + opt.s: cross-fade with the field one loop earlier, so the last frame meets the first.
+function render(opt={}){
+  const t0=performance.now();
+  const [W,H]=ASPECTS[P.aspect]||ASPECTS["A paper"], cell=P.cell;
+  if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; fit(); }
+  if(noiseSeed!==P.seed) seedNoise(P.seed);
+  const S=getSDF(W,H,cell), z=opt.z ?? time;
+  const {F,B}=computeField(S,W,H,cell,z);
+  if(opt.loopT && opt.s>0){
+    const G=computeField(S,W,H,cell,z-opt.loopT), s=opt.s, r=1-s;
+    for(let i=0;i<F.length;i++) F[i]=F[i]*r+G.F[i]*s;
+    if(B) for(let i=0;i<B.length;i++) B[i]=B[i]*r+G.B[i]*s;
+  }
+  const interp=!P.pixel, levels=[];
+  for(let i=0;i<P.rings;i++) levels.push(-P.offset+i*P.spacing);
+  const rings=levels.map(L=>contour(F,S.gw,S.gh,L,interp));
+  const band = P.fill==="band" ? (rings[1] || contour(F,S.gw,S.gh,-P.offset+P.spacing,interp)) : null;
+  const blots = B ? contour(B,S.gw,S.gh,0,interp) : [];
+  last={W,H,cell,rings,band,blots};
+  draw(ctx,last);
+  const loops=rings.reduce((a,r)=>a+r.length,0)+blots.length;
+  $("#status").innerHTML=`<span>${W}×${H}px</span><span>${KW.items.length} keywords · ${KW.code}</span><span>${loops.toLocaleString()} loops</span><span>${Math.round(performance.now()-t0)} ms</span>`;
+}
+
+function captionLines(){
+  const rep={words:KW.items.map(i=>i.w).join(" / "), code:KW.code, seed:String(P.seed).padStart(3,"0")};
+  return P.caption.replace(/\{(\w+)\}/g,(m,k)=>k in rep?rep[k]:m).split("\n");
+}
+function pathOf(polys,c,path){ for(const p of polys){ path.moveTo(p[0]*c,p[1]*c); for(let k=2;k<p.length;k+=2) path.lineTo(p[k]*c,p[k+1]*c); path.closePath(); } return path; }
+
+function draw(c,R){
+  const {W,H,cell,rings,band,blots}=R;
+  c.save(); c.fillStyle=P.paper; c.fillRect(0,0,W,H);
+  c.fillStyle=P.ink; c.lineJoin=P.pixel?"miter":"round"; c.lineCap="round";
+  if(P.fill==="solid" && rings[0]) c.fill(pathOf(rings[0],cell,new Path2D()),"evenodd");
+  if(P.fill==="band" && rings[0]){ const p=pathOf(rings[0],cell,new Path2D()); pathOf(band,cell,p); c.fill(p,"evenodd"); }
+  if(P.fill==="zebra"){ const p=new Path2D(); for(const r of rings) pathOf(r,cell,p); c.fill(p,"evenodd"); }
+  if(blots.length) c.fill(pathOf(blots,cell,new Path2D()),"evenodd");
+  if(P.style!=="none"){
+    const all=new Path2D(); for(const r of rings) pathOf(r,cell,all);
+    if(P.fill==="band") pathOf(band,cell,all);
+    c.strokeStyle=P.ink;
+    if(P.style==="double"){ c.lineWidth=P.stroke*3.2; c.stroke(all); c.strokeStyle=P.paper; c.lineWidth=P.stroke*1.2; c.stroke(all); }
+    else { c.lineWidth=P.stroke; c.stroke(all); }
+  }
+  if(P.caption.trim()){
+    c.fillStyle=P.ink; c.font=`400 ${P.capSize}px "Space Mono", ui-monospace, monospace`; c.textBaseline="top";
+    if("letterSpacing" in c) c.letterSpacing=(P.capSize*.04)+"px";
+    captionLines().forEach((l,i)=>c.fillText(l, P.capX*W, P.capY*H+i*P.capSize*1.25));
+  }
+  c.restore();
+}
+
+/* ---------- SVG ---------- */
+function dOf(polys,c){ let s=""; for(const p of polys){ s+="M"+(p[0]*c).toFixed(1)+" "+(p[1]*c).toFixed(1); for(let k=2;k<p.length;k+=2) s+="L"+(p[k]*c).toFixed(1)+" "+(p[k+1]*c).toFixed(1); s+="Z"; } return s; }
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function buildSVG(){
+  const {W,H,cell,rings,band,blots}=last; const o=[];
+  o.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`);
+  o.push(`<!-- Melt Type · keywords: ${esc(KW.items.map(i=>i.w).join(", "))} · seed ${P.seed} -->`);
+  o.push(`<rect width="${W}" height="${H}" fill="${P.paper}"/>`);
+  if(P.fill==="solid"&&rings[0]) o.push(`<path fill="${P.ink}" fill-rule="evenodd" d="${dOf(rings[0],cell)}"/>`);
+  if(P.fill==="band"&&rings[0]) o.push(`<path fill="${P.ink}" fill-rule="evenodd" d="${dOf(rings[0],cell)+dOf(band,cell)}"/>`);
+  if(P.fill==="zebra") o.push(`<path fill="${P.ink}" fill-rule="evenodd" d="${rings.map(r=>dOf(r,cell)).join("")}"/>`);
+  if(blots.length) o.push(`<path fill="${P.ink}" fill-rule="evenodd" d="${dOf(blots,cell)}"/>`);
+  if(P.style!=="none"){
+    const all=rings.map(r=>dOf(r,cell)).join("")+(P.fill==="band"?dOf(band,cell):"");
+    const j=P.pixel?"miter":"round";
+    if(P.style==="double"){ o.push(`<path fill="none" stroke="${P.ink}" stroke-width="${P.stroke*3.2}" stroke-linejoin="${j}" d="${all}"/>`);
+      o.push(`<path fill="none" stroke="${P.paper}" stroke-width="${P.stroke*1.2}" stroke-linejoin="${j}" d="${all}"/>`); }
+    else o.push(`<path fill="none" stroke="${P.ink}" stroke-width="${P.stroke}" stroke-linejoin="${j}" d="${all}"/>`);
+  }
+  if(P.caption.trim()){
+    o.push(`<g fill="${P.ink}" font-family="Space Mono, monospace" font-size="${P.capSize}" letter-spacing="${P.capSize*.04}" xml:space="preserve">`);
+    captionLines().forEach((l,i)=>o.push(`<text x="${(P.capX*W).toFixed(1)}" y="${(P.capY*H+i*P.capSize*1.25+P.capSize*.8).toFixed(1)}">${esc(l)}</text>`));
+    o.push(`</g>`);
+  }
+  o.push(`</svg>`); return o.join("\n");
+}
+
+/* ---------- actions ---------- */
+let toastT=0;
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("on"),1800); }
+function fileName(ext){ return "melt-"+(KW.items.map(i=>i.w).join("-")||"type").replace(/[^a-z0-9-]+/gi,"").toLowerCase().slice(0,40)+"-"+P.seed+"."+ext; }
+$("#btnCopy").addEventListener("click",()=>{
+  const svg=buildSVG();
+  const fallback=()=>{ $("#sheet").hidden=false; const ta=$("#sheetText"); ta.value=svg; ta.focus(); ta.select(); };
+  try{ navigator.clipboard.writeText(svg).then(()=>toast("SVG copied. Paste it into Figma or Illustrator."), fallback); }catch(e){ fallback(); }
+});
+$("#sheetClose").addEventListener("click",()=>{ $("#sheet").hidden=true; });
+$("#btnPng").addEventListener("click",()=>{
+  try{
+    const item=new ClipboardItem({"image/png":new Promise(res=>cv.toBlob(res,"image/png"))});
+    navigator.clipboard.write([item]).then(()=>toast("PNG copied to clipboard."),()=>toast("Image clipboard is blocked here. Use Copy SVG instead."));
+  }catch(e){ toast("Image clipboard is blocked here. Use Copy SVG instead."); }
+});
+/* saving files: inside claude.ai through the downloads capability, as a plain file opened directly with a link */
+let framed=true; try{ framed = window.top!==window.self; }catch(e){ framed=true; }
+let saver=null;
+async function saveFile(data, name){
+  if(!framed){ const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));
+    const a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); return true; }
+  if(!saver){ toast("Saving files isn't available in this view. Use Copy SVG instead."); return false; }
+  try{ await saver.save({filename:name, data}); toast("Saved "+name); return true; }
+  catch(e){ const code=e&&e.code;
+    if(code==="declined") toast("Save cancelled.");
+    else if(code==="rate_limited") toast("Another save is still open. Try again in a moment.");
+    else if(code==="host_unavailable") toast("This app can't save files. Open the page in a browser to save it.");
+    else toast("Couldn't save the file here."); return false; }
+}
+function showSaveButtons(on){ $("#btnDlSvg").hidden=!on; $("#btnDlPng").hidden=!on; $("#btnVideo").hidden=!on; }
+if(!framed) showSaveButtons(true);
+else if(window.claude && window.claude.use){ window.claude.use("downloads").then(d=>{ saver=d; showSaveButtons(!!d); }).catch(()=>{}); }
+$("#btnDlSvg").addEventListener("click",()=>saveFile(new Blob([buildSVG()],{type:"image/svg+xml"}), fileName("svg")));
+$("#btnDlPng").addEventListener("click",()=>cv.toBlob(b=>{ if(b) saveFile(b, fileName("png")); },"image/png"));
+
+$("#btnSeed").addEventListener("click",()=>{ P.seed=1+Math.floor(Math.random()*999); syncControls(); onChange("seed"); });
+$("#btnAnim").addEventListener("click",e=>{ if(exporting) return; animOn=!animOn; e.currentTarget.setAttribute("aria-pressed",animOn); if(animOn) loop(); });
+function loop(){ if(!animOn||exporting) return; time+=.025*P.animSpeed; render(); requestAnimationFrame(loop); }
+
+/* ---------- video export: every frame rendered at full quality, then encoded at a fixed frame rate ---------- */
+let exporting=false, cancelExport=false;
+const btnVideo=$("#btnVideo"), even=n=>Math.max(2,Math.round(n/2)*2);
+const nextTick=()=>new Promise(r=>setTimeout(r,0));
+btnVideo.addEventListener("click",()=>{ if(exporting){ cancelExport=true; return; } exportVideo(); });
+async function pickCodec(w,h,fps){
+  if(!("VideoEncoder" in window) || !window.Mp4Muxer) return null;
+  const bitrate=Math.round(Math.min(40e6, w*h*fps*0.25));
+  for(const [codec,mux] of [["avc1.640033","avc"],["avc1.4d0033","avc"],["vp09.00.40.08","vp9"],["av01.0.08M.08","av1"]]){
+    const cfg={codec,width:w,height:h,bitrate,framerate:fps};
+    if(mux==="avc") cfg.avc={format:"avc"};
+    try{ const r=await VideoEncoder.isConfigSupported(cfg); if(r.supported) return {cfg,mux}; }catch(e){}
+  }
+  return null;
+}
+async function exportVideo(){
+  const [W,H]=ASPECTS[P.aspect]||ASPECTS["A paper"], fps=+P.fps, frames=Math.max(2,Math.round(P.duration*fps));
+  const w=even(W*+P.vidScale), h=even(H*+P.vidScale);
+  const loopT=P.duration*.75*P.animSpeed, z0=time;
+  const off=document.createElement("canvas"); off.width=w; off.height=h; const oc=off.getContext("2d");
+  const wasAnim=animOn; animOn=false; $("#btnAnim").setAttribute("aria-pressed","false");
+  exporting=true; cancelExport=false;
+  const label=p=>{ btnVideo.textContent=`Rendering ${p}% · Cancel`; };
+  label(0);
+  const frameAt=i=>{ const t=i/frames;
+    render(P.loop ? {z:z0+t*loopT, loopT, s:t} : {z:z0+t*loopT});
+    oc.drawImage(cv,0,0,w,h); };
+  let blob=null, ext="mp4";
+  try{
+    const pick=await pickCodec(w,h,fps);
+    if(pick){
+      const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(), video:{codec:pick.mux,width:w,height:h,frameRate:fps}, fastStart:"in-memory", firstTimestampBehavior:"offset"});
+      let encErr=null;
+      const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m), error:e=>{ encErr=e; }});
+      enc.configure(pick.cfg);
+      for(let i=0;i<frames;i++){
+        if(cancelExport||encErr) break;
+        frameAt(i);
+        const vf=new VideoFrame(off,{timestamp:Math.round(i*1e6/fps), duration:Math.round(1e6/fps)});
+        enc.encode(vf,{keyFrame:i%(fps*2)===0}); vf.close();
+        while(enc.encodeQueueSize>4) await new Promise(r=>setTimeout(r,5));
+        label(Math.round((i+1)/frames*100)); await nextTick();
+      }
+      if(encErr) throw encErr;
+      if(!cancelExport){ await enc.flush(); muxer.finalize(); blob=new Blob([muxer.target.buffer],{type:"video/mp4"}); }
+      enc.close();
+    } else if(window.MediaRecorder && off.captureStream){
+      // older browsers: real-time recording, one rendered frame per tick
+      const mime=["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm"].find(m=>MediaRecorder.isTypeSupported(m));
+      if(!mime) throw new Error("no recorder");
+      ext=mime.startsWith("video/mp4")?"mp4":"webm";
+      const stream=off.captureStream(0), track=stream.getVideoTracks()[0], chunks=[];
+      const rec=new MediaRecorder(stream,{mimeType:mime, videoBitsPerSecond:12e6});
+      rec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
+      const done=new Promise(r=>rec.onstop=r); rec.start();
+      for(let i=0;i<frames && !cancelExport;i++){
+        const t0=performance.now(); frameAt(i); track.requestFrame();
+        label(Math.round((i+1)/frames*100));
+        await new Promise(r=>setTimeout(r,Math.max(0,1000/fps-(performance.now()-t0))));
+      }
+      rec.stop(); await done;
+      if(!cancelExport) blob=new Blob(chunks,{type:mime.split(";")[0]});
+    } else throw new Error("no encoder");
+  }catch(e){ toast("This browser can't encode video. Try Chrome, Edge or Safari."); }
+  exporting=false; btnVideo.textContent="Export video";
+  time=z0; render();
+  if(cancelExport){ toast("Export cancelled."); }
+  else if(blob) await saveFile(blob, fileName(ext));
+  if(wasAnim){ animOn=true; $("#btnAnim").setAttribute("aria-pressed","true"); loop(); }
+}
+
+/* ---------- your own fonts: added to the typeface list and kept in this browser ---------- */
+const FONT_DB="melt-type-fonts";
+function idb(){ return new Promise((res,rej)=>{ try{ const r=indexedDB.open(FONT_DB,1);
+  r.onupgradeneeded=()=>r.result.createObjectStore("fonts");
+  r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }catch(e){ rej(e); } }); }
+async function idbAll(){ const db=await idb(); return new Promise((res,rej)=>{ const out=[], cur=db.transaction("fonts").objectStore("fonts").openCursor();
+  cur.onsuccess=()=>{ const c=cur.result; if(c){ out.push([c.key,c.value]); c.continue(); } else res(out); }; cur.onerror=()=>rej(cur.error); }); }
+async function idbPut(k,v){ const db=await idb(); return new Promise((res,rej)=>{ const t=db.transaction("fonts","readwrite"); t.objectStore("fonts").put(v,k); t.oncomplete=res; t.onerror=()=>rej(t.error); }); }
+async function addFont(name, buf, select){
+  const face=new FontFace(name, buf); await face.load(); document.fonts.add(face);
+  if(!FONTS.some(f=>f[0]===name)){
+    FONTS.push([name, name+" (yours)", 400]);
+    const o=document.createElement("option"); o.value=name; o.textContent=name+" (yours)"; ctrls.font.el.appendChild(o);
+  }
+  if(select){ P.font=name; ctrls.font.el.value=name; sdfCache.key=""; save(); schedule(); }
+}
+async function loadFontFile(file){
+  if(!file) return;
+  if(!/\.(otf|ttf|woff2?)$/i.test(file.name)){ toast("Use an OTF, TTF, WOFF or WOFF2 file."); return; }
+  const name=file.name.replace(/\.[^.]+$/,"").replace(/[^\p{L}\p{N} _-]/gu,"").slice(0,40)||"My font";
+  try{ const buf=await file.arrayBuffer();
+    await addFont(name, buf.slice(0), true);
+    try{ await idbPut(name, buf); }catch(e){}
+    toast(name+" added to Typeface.");
+  }catch(e){ toast("That font file couldn't be read."); }
+}
+$("#btnFont").addEventListener("click",()=>$("#fontFile").click());
+$("#fontFile").addEventListener("change",e=>{ loadFontFile(e.target.files[0]); e.target.value=""; });
+$("#wrap").addEventListener("dragover",e=>{ e.preventDefault(); });
+$("#wrap").addEventListener("drop",e=>{ e.preventDefault(); loadFontFile(e.dataTransfer.files[0]); });
+const savedFont=P.font;
+if(!FONTS.some(f=>f[0]===P.font)){ P.font=DEFAULTS.font; ctrls.font.el.value=P.font; }
+idbAll().then(async list=>{ for(const [k,v] of list){ try{ await addFont(k, v, k===savedFont); }catch(e){} } }).catch(()=>{});
+
+function onChange(id){
+  if(id==="keywords") parseKeywords();
+  if(id==="axis") drawSpark();
+  if(id==="font") document.fonts.load(fontSpec(100)).then(()=>{ sdfCache.key=""; schedule(); }).catch(()=>{});
+  save(); if(!animOn) schedule();
+}
+
+/* ---------- fit canvas to stage ---------- */
+const wrap=$("#wrap");
+function fit(){
+  const narrow=matchMedia("(max-width:820px)").matches, r=wrap.getBoundingClientRect();
+  const maxW=r.width, maxH=narrow?window.innerHeight*.7:r.height;
+  const s=Math.max(.05,Math.min(maxW/cv.width, maxH/cv.height));
+  cv.style.width=Math.floor(cv.width*s)+"px"; cv.style.height=Math.floor(cv.height*s)+"px";
+}
+new ResizeObserver(fit).observe(wrap); window.addEventListener("resize",fit);
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",drawSpark);
+
+parseKeywords(); fit();
+Promise.all([document.fonts.load(fontSpec(100)), document.fonts.load('400 20px "Space Mono"')]).catch(()=>{}).finally(()=>{ sdfCache.key=""; drawSpark(); render(); });
+render();
+})();
+</script>
